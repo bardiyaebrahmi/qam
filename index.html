@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watch Party</title>
+<style>
+:root{--bg:#09090a;--s:#151517;--l:#29292d;--t:#f2efec;--m:#96928e;--a:#a63d4a;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,Tahoma,sans-serif}
+button,input,select{font:inherit;color:inherit;background:var(--s);border:1px solid var(--l);border-radius:8px;padding:8px 12px;min-width:0}
+button{cursor:pointer}button.p{background:var(--a);border-color:var(--a)}button:disabled,input:disabled{opacity:.4}
+#home{max-width:420px;margin:auto;padding:12vh 20px;display:grid;gap:12px}
+h1,h2{letter-spacing:.08em;margin:0}p{color:var(--m);margin:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.g{flex:1}
+header{padding:10px 16px;border-bottom:1px solid var(--l)}
+main{display:grid;grid-template-columns:1fr 340px;gap:12px;padding:12px}
+section{display:grid;gap:10px;align-content:start;min-width:0}
+#stage{background:#000;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+video{width:100%;aspect-ratio:16/9;flex:1;min-height:0}
+#stage .row{padding:8px}#seek{flex:1 1 140px}input[type=range]{accent-color:var(--a);padding:0}
+#tap{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%)}
+aside{background:var(--s);border-radius:10px;display:flex;flex-direction:column;height:calc(100vh - 90px);padding:10px;gap:8px}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:85%;padding:6px 10px;border-radius:12px;background:#242428;align-self:flex-start;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end}.msg.host{border:1px solid var(--a)}
+.msg small{display:block;color:var(--m)}.quote{display:block;border-left:3px solid var(--a);padding:0 6px;font-size:13px;text-align:start;background:none}
+.flash{outline:2px solid var(--t)}
+#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--a);padding:8px 14px;border-radius:8px;max-width:90%;z-index:9}
+summary{cursor:pointer}details .row{margin-top:8px}
+#chatBtn{display:none}
+@media(max-width:860px){main{grid-template-columns:1fr}aside{display:none;height:60vh}aside.open{display:flex}#chatBtn{display:block}}
+</style>
+</head>
+<body>
+<div id="home">
+  <h1>WATCH PARTY</h1>
+  <p>Two screens. One movie. Together.</p>
+  <input id="name" placeholder="Your name" maxlength="20">
+  <button class="p" id="create">Create room</button>
+  <div class="row"><input class="g" id="code" placeholder="Room ID" maxlength="6"><button id="join">Join room</button></div>
+  <p>Create a room, send the invite link to one person, then paste a direct video link.</p>
+  <p id="err" role="alert"></p>
+</div>
+<div id="room" hidden>
+  <header class="row">
+    <h2 class="g">WATCH PARTY</h2>
+    <button id="copyId"></button><button id="copyLink">Copy invite link</button>
+    <button id="alerts">Enable alerts</button><button id="chatBtn">Chat</button><button id="leave">Leave</button>
+  </header>
+  <main>
+    <section>
+      <div class="row"><b id="status" class="g" role="status"></b><span id="people"></span></div>
+      <div class="row hostOnly"><input class="g" id="url" type="url" placeholder="Direct .mp4, .webm or .ogg link"><button class="p" id="load">Load video</button></div>
+      <div id="stage">
+        <video id="v" playsinline preload="auto" disableremoteplayback disablepictureinpicture></video>
+        <button id="tap" class="p" hidden>Tap to start playback</button>
+        <div class="row">
+          <button id="pp">Play</button>
+          <input id="seek" type="range" min="0" value="0" step="0.1" aria-label="Timeline">
+          <span id="time">0:00 / 0:00</span><span id="buf" hidden>Loading…</span>
+          <input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" style="width:80px">
+          <select id="rate" class="hostOnly" aria-label="Speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+          <button id="full">Fullscreen</button>
+        </div>
+      </div>
+      <details>
+        <summary>Subtitles</summary>
+        <div class="row hostOnly"><input type="file" id="file" accept=".srt,.vtt"><input class="g" id="subUrl" placeholder="Or a subtitle link"><button id="subLoad">Load</button><select id="lang"><option value="fa">Persian</option><option value="en">English</option><option value="ar">Arabic</option></select><button id="subDel">Remove for both</button></div>
+        <div class="row">
+          <label><input type="checkbox" id="on" checked> Show</label>
+          <select id="size" aria-label="Size"><option value="80%">Small</option><option value="100%" selected>Medium</option><option value="140%">Large</option></select>
+          <label>Color <input type="color" id="color" value="#ffffff"></label>
+          <label>Background <input type="range" id="bgo" min="0" max="1" step="0.1" value="0.6"></label>
+          <label>Position <input type="range" id="pos" min="5" max="90" value="85"></label>
+          <select id="font" aria-label="Font"><option>sans-serif</option><option>serif</option><option>monospace</option><option>Tahoma</option></select>
+        </div>
+      </details>
+    </section>
+    <aside id="side">
+      <div id="log"></div>
+      <div class="row" id="replying" hidden><small class="g" id="replyText" dir="auto"></small><button id="cancel">✕</button></div>
+      <form class="row" id="form"><input class="g" id="text" dir="auto" maxlength="1000" placeholder="Message" autocomplete="off"><button class="p">Send</button></form>
+    </aside>
+  </main>
+</div>
+<div id="toast" hidden></div>
+<style id="cue"></style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), v=$('v'), PRE='wparty1-';
+const store=(s,k,x)=>{try{return x===undefined?s.getItem(k):s.setItem(k,x)}catch{return null}};
+let peer,conn,host,code,myName,other='',url='',sub=null,parts=[],last=null,lag=0,hold=0,heard=0,tries=0,closed=false,reply=null,unread=0,audio,track,blob,toastT;
+
+const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,4000)};
+const status=t=>$('status').textContent=t;
+const send=m=>{if(conn&&conn.open)conn.send(m)};
+const people=()=>$('people').textContent=`👑 ${host?myName+' (you)':other||'Host'} · Guest: ${host?other||'—':myName+' (you)'}`;
+
+/* Connection */
+function start(asHost,id){
+  if(!window.Peer)return $('err').textContent='PeerJS did not load. Check your network or VPN and reload.';
+  host=asHost;code=id;myName=$('name').value.trim()||(host?'Host':'Guest');
+  store(localStorage,'name',myName);
+  try{audio=audio||new AudioContext()}catch{}
+  $('home').hidden=true;$('room').hidden=false;$('copyId').textContent='ID '+code;
+  document.querySelectorAll('.hostOnly').forEach(e=>e.hidden=!host);
+  $('seek').disabled=!host;people();status('Connecting');
+  history.replaceState(null,'','?room='+code);
+  if(host)store(sessionStorage,'host',code);
+  peer=host?new Peer(PRE+code):new Peer();
+  peer.on('open',()=>{if(host){if(!conn)status('Waiting for guest')}else if(!conn)dial()});
+  peer.on('connection',c=>{
+    if(!host)return c.close();
+    if(conn&&conn.open&&Date.now()-heard<6000){c.on('open',()=>{c.send({k:'bye',why:'This room already has two people.'});setTimeout(()=>c.close(),500)});return}
+    attach(c);
+  });
+  peer.on('disconnected',()=>setTimeout(()=>{if(!closed&&!peer.destroyed)peer.reconnect()},2000));
+  peer.on('error',e=>{
+    if(e.type==='peer-unavailable')return retry('Room not found. Check the ID and that the host is online.');
+    if(e.type==='unavailable-id')return end('This room ID is still in use. Wait a minute and reload, or create a new room.');
+    toast('Connection problem: '+e.type);
+  });
+}
+function dial(){
+  const c=peer.connect(PRE+code,{reliable:true,serialization:'json'});
+  attach(c);
+  setTimeout(()=>{if(conn===c&&!c.open){c.close();retry('Connection timed out. One of your networks may block peer-to-peer.')}},12000);
+}
+function attach(c){
+  const old=conn;conn=c;if(old)old.close();
+  c.on('open',()=>{heard=Date.now();tries=0;status('Connected');send({k:'hello',name:myName});if(host){state();if(sub)sendSub()}});
+  c.on('data',m=>{if(conn===c){heard=Date.now();receive(m)}});
+  c.on('close',()=>lost(c));
+  c.on('error',()=>lost(c));
+}
+function lost(c){
+  if(conn!==c||closed)return;
+  conn=null;c.close();
+  if(host){toast((other||'Guest')+' disconnected');other='';people();status('Waiting for guest')}
+  else{v.pause();status('Connection lost');retry('Could not reconnect to the host.')}
+}
+function retry(msg){
+  conn=null;
+  if(++tries>5)return end(msg);
+  status('Reconnecting ('+tries+'/5)');
+  setTimeout(()=>{if(!closed&&!conn&&!peer.destroyed)dial()},3000);
+}
+function end(msg){
+  closed=true;v.pause();if(peer)peer.destroy();
+  $('room').hidden=true;$('home').hidden=false;$('err').textContent=msg;
+  $('create').onclick=$('join').onclick=()=>{store(sessionStorage,'next',$('code').value);location.href=location.pathname};
+}
+
+/* Sync: the host is the only source of truth, so events cannot loop */
+function state(jump){if(host)send({k:'state',url,t:v.currentTime,paused:v.paused,rate:v.playbackRate,jump})}
+const expected=()=>last.t+(last.paused?0:(performance.now()-last.got)/1000*last.rate);
+function play(){v.play().then(()=>$('tap').hidden=true).catch(e=>{if(e.name==='NotAllowedError')$('tap').hidden=false})}
+function follow(jump){
+  if(!last||!url||v.readyState<1)return;
+  v.playbackRate=last.rate;
+  if(!v.seeking&&Math.abs(v.currentTime-expected())>(jump||last.paused?.15:.7))v.currentTime=expected();
+  if(performance.now()<hold)return;
+  if(last.paused)v.pause();else if(v.paused&&!v.ended)play();
+}
+function load(u){
+  url=u;clearSub();
+  if(u)v.src=u;else v.removeAttribute('src');
+  v.load();
+}
+function toggle(){
+  if(!url)return toast('No video loaded yet');
+  const pause=!v.paused;
+  if(pause)v.pause();else play();
+  if(!host){hold=performance.now()+1500;if(last){last={...last,t:v.currentTime,paused:pause,got:performance.now()}}send({k:'ctl',pause})}
+}
+
+function receive(m){
+  if(m.k==='hello'){other=String(m.name).slice(0,20);people();toast(other+' is here')}
+  else if(m.k==='bye'){if(host){toast(other+' left')}else end(m.why)}
+  else if(m.k==='ping'&&host)send({k:'pong',at:m.at});
+  else if(m.k==='pong')lag=(performance.now()-m.at)/2000;
+  else if(m.k==='ctl'&&host){if(m.pause)v.pause();else play();state()}
+  else if(m.k==='chat')addMsg(m,false);
+  else if(!host&&m.k==='state'){
+    if(m.url!==url)load(m.url);
+    last={...m,t:m.t+(m.paused?0:lag*m.rate),got:performance.now()};
+    follow(m.jump);
+  }
+  else if(!host&&m.k==='sub'){
+    if(!m.i)parts=[];
+    parts[m.i]=m.data;
+    if(m.i===m.n-1){sub={text:parts.join(''),lang:m.lang};showSub()}
+  }
+  else if(!host&&m.k==='nosub')clearSub();
+}
+
+/* Subtitles */
+const toVtt=s=>{
+  s=s.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  if(!/\d:\d\d[.,]\d{3}\s*-->/.test(s))throw Error('No subtitle timings found');
+  return s.startsWith('WEBVTT')?s:'WEBVTT\n\n'+s.replace(/(\d\d:\d\d:\d\d),(\d{3})/g,'$1.$2');
+};
+function decode(buf){ // many Persian SRT files are Windows-1256, not UTF-8
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{return new TextDecoder('windows-1256').decode(buf)}
+}
+function hostSub(buf){
+  try{
+    if(buf.byteLength>2e6)throw Error('File is over 2 MB');
+    sub={text:toVtt(decode(buf)),lang:$('lang').value};showSub();sendSub();
+  }catch(e){toast('Subtitle error: '+e.message)}
+}
+function sendSub(){
+  const n=Math.ceil(sub.text.length/8000);
+  for(let i=0;i<n;i++)send({k:'sub',i,n,lang:sub.lang,data:sub.text.slice(i*8000,(i+1)*8000)});
+}
+function clearSub(){sub=null;if(track){track.remove();URL.revokeObjectURL(blob);track=null}}
+function showSub(){
+  const s=sub;clearSub();sub=s;
+  blob=URL.createObjectURL(new Blob([s.text],{type:'text/vtt'}));
+  track=document.createElement('track');
+  Object.assign(track,{kind:'subtitles',srclang:s.lang,label:s.lang,src:blob,default:true});
+  track.onload=style;track.onerror=()=>toast('Could not read this subtitle');
+  v.append(track);style();
+}
+function style(){
+  $('cue').textContent=`video::cue{color:${$('color').value};background:rgba(0,0,0,${$('bgo').value});font-size:${$('size').value};font-family:${$('font').value}}`;
+  if(!track)return;
+  track.track.mode=$('on').checked?'showing':'hidden';
+  for(const c of track.track.cues||[]){c.snapToLines=false;c.line=+$('pos').value}
+}
+
+/* Chat and notifications */
+const chatSeen=()=>!document.hidden&&(matchMedia('(min-width:861px)').matches||$('side').classList.contains('open'));
+function badge(){$('chatBtn').textContent=unread?`Chat (${unread})`:'Chat';document.title=(unread?`(${unread}) `:'')+'Watch Party'}
+function addMsg(m,mine){
+  if($('m'+m.id))return;
+  const d=document.createElement('div'),head=document.createElement('small'),body=document.createElement('div');
+  d.id='m'+m.id;d.className='msg'+(mine?' me':'')+((mine?host:!host)?' host':'');
+  head.textContent=`${m.name} · ${new Date(m.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`;
+  body.textContent=m.text;body.dir='auto';d.append(head);
+  if(m.reply){
+    const q=document.createElement('button');q.className='quote';q.dir='auto';q.textContent='↩ '+m.reply.text;
+    q.onclick=()=>{const o=$('m'+m.reply.id);if(!o)return;o.scrollIntoView({block:'center'});o.classList.add('flash');setTimeout(()=>o.classList.remove('flash'),1200)};
+    d.append(q);
+  }
+  const r=document.createElement('button');r.className='quote';r.textContent='Reply';
+  r.onclick=()=>{reply={id:m.id,text:m.name+': '+m.text.slice(0,60)};$('replyText').textContent='Replying to '+reply.text;$('replying').hidden=false;$('text').focus()};
+  d.append(body,r);$('log').append(d);$('log').scrollTop=1e9;
+  if(mine)return;
+  if(!chatSeen()){unread++;badge();toast(m.name+': '+m.text.slice(0,80))}
+  if(audio){const o=audio.createOscillator(),g=audio.createGain();g.gain.value=.04;o.frequency.value=660;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.12)}
+  if(document.hidden&&window.Notification&&Notification.permission==='granted')try{new Notification(m.name,{body:m.text})}catch{}
+}
+function seen(){if(chatSeen()){unread=0;badge()}}
+
+/* Controls */
+const fmt=s=>isFinite(s)?(s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
+const ui=()=>{$('seek').max=v.duration||0;$('seek').value=v.currentTime;$('time').textContent=fmt(v.currentTime)+' / '+fmt(v.duration);$('pp').textContent=v.paused?'Play':'Pause'};
+['timeupdate','durationchange','play','pause','emptied'].forEach(e=>v.addEventListener(e,ui));
+['play','pause','ratechange'].forEach(e=>v.addEventListener(e,()=>state()));
+v.addEventListener('seeked',()=>state(true));
+v.addEventListener('seeking',()=>{if(!host&&last&&Math.abs(v.currentTime-expected())>1.5)v.currentTime=expected()});
+v.addEventListener('loadedmetadata',()=>{if(host)state();else follow(true)});
+v.addEventListener('waiting',()=>$('buf').hidden=false);
+['playing','canplay','error','emptied'].forEach(e=>v.addEventListener(e,()=>$('buf').hidden=true));
+v.addEventListener('error',()=>{if(url)toast('Video failed to load. Use a direct MP4, WebM or OGG link that allows playback.')});
+v.onclick=$('pp').onclick=toggle;
+$('tap').onclick=()=>{hold=0;play();follow(true)};
+$('seek').oninput=e=>{if(host)v.currentTime=+e.target.value};
+$('rate').onchange=e=>{if(host)v.playbackRate=+e.target.value};
+$('vol').oninput=e=>v.volume=+e.target.value;
+$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($('stage').requestFullscreen)$('stage').requestFullscreen();else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()};
+$('load').onclick=()=>{const u=$('url').value.trim();if(!/^https:\/\//i.test(u))return toast('Use a link that starts with https://');load(u);state()};
+$('file').onchange=async e=>{const f=e.target.files[0];if(f)hostSub(await f.arrayBuffer());e.target.value=''};
+$('subLoad').onclick=async()=>{try{const r=await fetch($('subUrl').value.trim());if(!r.ok)throw 0;hostSub(await r.arrayBuffer())}catch{toast('Could not fetch it (the site may block CORS). Upload the file instead.')}};
+$('subDel').onclick=()=>{clearSub();send({k:'nosub'})};
+['on','size','color','bgo','pos','font'].forEach(i=>$(i).oninput=style);
+$('form').onsubmit=e=>{
+  e.preventDefault();const text=$('text').value.trim();if(!text)return;
+  if(!conn||!conn.open)return toast('Not connected yet');
+  const m={k:'chat',id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),name:myName,text,reply};
+  send(m);addMsg(m,true);$('text').value='';$('cancel').onclick();
+};
+$('cancel').onclick=()=>{reply=null;$('replying').hidden=true};
+$('chatBtn').onclick=()=>{$('side').classList.toggle('open');seen();if(chatSeen())$('side').scrollIntoView()};
+document.addEventListener('visibilitychange',seen);
+const copy=t=>navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>toast(t));
+$('copyId').onclick=()=>copy(code);
+$('copyLink').onclick=()=>copy(location.origin+location.pathname+'?room='+code);
+$('alerts').onclick=async()=>toast(window.Notification&&await Notification.requestPermission()==='granted'?'Alerts on':'Browser alerts are not available');
+$('leave').onclick=()=>{closed=true;send({k:'bye',why:'The host closed the room.'});store(sessionStorage,'host','');setTimeout(()=>{if(peer)peer.destroy();location.href=location.pathname},300)};
+setInterval(()=>{
+  if(!conn||!conn.open)return;
+  if(Date.now()-heard>10000)return lost(conn);
+  if(host)state();else send({k:'ping',at:performance.now()});
+},2000);
+
+/* Landing */
+const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
+$('create').onclick=()=>start(true,newCode());
+$('join').onclick=()=>{const c=$('code').value.trim().toUpperCase();if(!/^[A-Z2-9]{6}$/.test(c))return $('err').textContent='A room ID is 6 letters and numbers.';start(false,c)};
+$('name').value=store(localStorage,'name')||'';
+const q=(new URLSearchParams(location.search).get('room')||store(sessionStorage,'next')||'').toUpperCase();
+store(sessionStorage,'next','');$('code').value=q;
+if(q&&store(sessionStorage,'host')===q){$('create').textContent='Reopen your room';$('create').onclick=()=>start(true,q);$('join').disabled=true}
+</script>
+</body>
+</html>
