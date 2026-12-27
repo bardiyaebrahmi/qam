@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0a0a0c">
+  <meta name="description" content="Two screens. One movie. Together.">
+  <meta name="referrer" content="no-referrer">
+  <title>WATCH PARTY</title>
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <noscript><p class="noscript">WATCH PARTY needs JavaScript.</p></noscript>
+
+  <main id="landing" class="landing" hidden>
+    <header class="hero">
+      <span class="logo"><svg viewBox="0 0 34 22" aria-hidden="true"><rect x="1" y="1" width="19" height="14" rx="3" class="s1"/><rect x="14" y="7" width="19" height="14" rx="3" class="s2"/><path d="M21.500 11v6l5-3z" class="s3"/></svg><span>WATCH PARTY</span></span>
+      <h1>Two screens. One movie. <em>Together.</em></h1>
+      <p>A private room for two, with synced playback, subtitles and chat. No accounts, no servers storing your night.</p>
+    </header>
+
+    <section class="start card">
+      <p class="invite-note">You are invited to room <strong id="invited-code"></strong></p>
+      <label for="name">Your name</label>
+      <input id="name" maxlength="24" autocomplete="nickname" placeholder="Optional" dir="auto">
+
+      <button id="create" class="btn primary wide" type="button">Create Room</button>
+      <div class="or"><span>or join one</span></div>
+
+      <form id="join-form" class="row">
+        <label class="sr-only" for="code">Room ID or invitation link</label>
+        <input id="code" placeholder="Room ID or link" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button class="btn join" type="submit">Join Room</button>
+      </form>
+
+      <div id="joining" class="joining" hidden role="status">
+        <span class="spin"></span><span>Connecting to the host…</span>
+        <button id="cancel-join" class="btn small" type="button">Cancel</button>
+      </div>
+      <p id="landing-error" class="error-text" role="alert" hidden></p>
+    </section>
+
+    <section class="how">
+      <h2>How it works</h2>
+      <ol>
+        <li><strong>Create a room</strong><span>You become the host and get an invitation link.</span></li>
+        <li><strong>Invite one person</strong><span>They open the link and join. The two browsers connect directly.</span></li>
+        <li><strong>Press play</strong><span>Paste a direct video link. You control the timeline; either of you can pause.</span></li>
+      </ol>
+      <p class="fine">Works with direct MP4, WebM or OGG file links. YouTube, Netflix, Google Drive and other streaming pages will not work.</p>
+    </section>
+  </main>
+
+  <main id="ended" class="ended" hidden>
+    <div class="card">
+      <span class="logo"><svg viewBox="0 0 34 22" aria-hidden="true"><rect x="1" y="1" width="19" height="14" rx="3" class="s1"/><rect x="14" y="7" width="19" height="14" rx="3" class="s2"/><path d="M21.500 11v6l5-3z" class="s3"/></svg><span>WATCH PARTY</span></span>
+      <h1 id="ended-title"></h1>
+      <p id="ended-text"></p>
+      <button id="go-home" class="btn primary" type="button">Back to home</button>
+    </div>
+  </main>
+
+  <template id="room-template">
+    <div class="room">
+      <header class="topbar">
+        <span class="logo"><svg viewBox="0 0 34 22" aria-hidden="true"><rect x="1" y="1" width="19" height="14" rx="3" class="s1"/><rect x="14" y="7" width="19" height="14" rx="3" class="s2"/><path d="M21.500 11v6l5-3z" class="s3"/></svg><span>WATCH PARTY</span></span>
+        <span class="status" data-el="status" role="status"><i></i><span data-el="status-text"></span></span>
+        <div class="top-actions">
+          <details class="menu" data-el="alerts-menu">
+            <summary class="icon-btn" aria-label="Notification settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.500 2.500 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.500-6.800V3.500a1.500 1.500 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></summary>
+            <div class="menu-body card">
+              <label class="switch"><input type="checkbox" data-el="sound"> Message sound</label>
+              <label class="switch"><input type="checkbox" data-el="alerts"> Browser notifications</label>
+              <p class="fine">Browser notifications appear while this tab is in the background.</p>
+            </div>
+          </details>
+          <button class="icon-btn chat-toggle" data-el="chat-toggle" type="button" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><b class="badge" data-el="badge" hidden></b></button>
+          <button class="btn small" data-el="leave" type="button">Leave<span class="wide-only"> room</span></button>
+        </div>
+      </header>
+
+      <div class="banner" data-el="banner" hidden role="alert">
+        <span data-el="banner-text"></span>
+        <button class="btn small" data-el="reconnect" data-guest-only type="button" hidden>Try again</button>
+      </div>
+
+      <div class="room-body">
+        <main class="stage">
+          <div class="player">
+            <video playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" controlslist="nodownload nofullscreen noremoteplayback"></video>
+            <div class="sub-layer" data-el="sub-layer" aria-live="off"></div>
+
+            <div class="overlay empty" data-el="empty">
+              <p data-host-only>Paste a video link below to start.</p>
+              <p data-guest-only>Waiting for the host to choose a video…</p>
+            </div>
+            <div class="spinner" data-el="spinner" hidden><span class="spin"></span></div>
+            <button class="center-play" data-el="center-play" type="button" aria-label="Play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+            <div class="overlay" data-el="error" hidden role="alert">
+              <p data-el="error-text"></p>
+              <button class="btn small" data-el="retry" type="button">Try again</button>
+            </div>
+            <div class="overlay gate" data-el="gate" hidden>
+              <p data-el="gate-text"></p>
+              <button class="btn primary" data-el="gate-button" type="button"></button>
+            </div>
+            <button class="btn small unmute" data-el="unmute" type="button" hidden>Tap to unmute</button>
+
+            <div class="controls" data-el="controls">
+              <div class="progress" data-el="progress">
+                <i class="bar buffered"></i><i class="bar played"></i>
+                <input type="range" data-el="timeline" data-host-only min="0" max="0" step="0.1" value="0" aria-label="Seek">
+              </div>
+              <div class="control-row">
+                <button class="icon-btn" data-el="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true" class="i-play"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="i-pause"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+                <button class="icon-btn" data-el="mute" type="button" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true" class="i-vol"><path d="M4 9v6h4l5 5V4L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="i-muted"><path d="M4 9v6h4l5 5V4L8 9H4zm11 0 1.4-1.4L19 10.2l2.6-2.6L23 9l-2.6 2.6L23 14.2l-1.4 1.4L19 13l-2.6 2.6L15 14.200l2.600-2.600z"/></svg></button>
+                <input type="range" class="volume" data-el="volume" min="0" max="1" step="0.05" aria-label="Volume">
+                <span class="time" data-el="time">0:00 / 0:00</span>
+                <span class="spacer"></span>
+                <select data-el="rate" data-host-only aria-label="Playback speed">
+                  <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option>
+                  <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+                </select>
+                <button class="icon-btn" data-el="cc" type="button" aria-label="Subtitles" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1zm7 0h-1.5v-.5h-2v3h2V13H18v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1z"/></svg></button>
+                <button class="icon-btn" data-el="fullscreen" type="button" aria-label="Fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h6v2H7v4H5zm8 0h6v6h-2V7h-4zM5 13h2v4h4v2H5zm12 0h2v6h-6v-2h4z"/></svg></button>
+              </div>
+            </div>
+
+            <div class="sub-panel card" data-el="sub-panel" hidden role="dialog" aria-label="Subtitles">
+              <div class="panel-head"><h3>Subtitles</h3><button class="icon-btn" data-el="sub-close" type="button" aria-label="Close">✕</button></div>
+              <label class="switch"><input type="checkbox" data-el="sub-show" checked> Show on this device</label>
+
+              <div class="section" data-host-only>
+                <h4>Shared with your guest</h4>
+                <label class="field">Track <select data-el="sub-track"></select></label>
+                <div class="grid2">
+                  <label class="field">Language
+                    <select data-el="sub-lang">
+                      <option value="en">English</option><option value="fa">Persian</option><option value="ar">Arabic</option>
+                      <option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option>
+                      <option value="tr">Turkish</option><option value="ru">Russian</option><option value="und">Other</option>
+                    </select>
+                  </label>
+                  <label class="field">File encoding
+                    <select data-el="sub-encoding">
+                      <option value="auto">Auto</option><option value="utf-8">UTF-8</option>
+                      <option value="windows-1256">Arabic / Persian (1256)</option>
+                      <option value="windows-1252">Western (1252)</option>
+                      <option value="windows-1251">Cyrillic (1251)</option>
+                    </select>
+                  </label>
+                </div>
+                <button class="btn wide" data-el="sub-pick" type="button">Upload .srt or .vtt</button>
+                <input type="file" data-el="sub-file" accept=".srt,.vtt,text/vtt,application/x-subrip" hidden>
+                <form class="row" data-el="sub-url-form">
+                  <input data-el="sub-url" type="url" placeholder="https://…/movie.srt" aria-label="Subtitle URL" required>
+                  <button class="btn" type="submit">Load</button>
+                </form>
+                <div class="offset">
+                  <span>Timing <output data-el="sub-offset">0.0 s</output></span>
+                  <button class="btn small" data-el="sub-earlier" type="button">Earlier</button>
+                  <button class="btn small" data-el="sub-later" type="button">Later</button>
+                  <button class="btn small" data-el="sub-reset" type="button">Reset</button>
+                </div>
+              </div>
+              <div class="section" data-guest-only>
+                <h4>From the host</h4>
+                <p class="fine" data-el="sub-from-host" dir="auto"></p>
+              </div>
+
+              <div class="section">
+                <h4>Appearance <small>only for you</small></h4>
+                <div class="grid2">
+                  <label class="field">Size <select data-el="sub-size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+                  <label class="field">Position <select data-el="sub-position"><option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option></select></label>
+                  <label class="field">Font <select data-el="sub-font"><option value="sans">Sans</option><option value="serif">Serif</option><option value="mono">Mono</option><option value="tahoma">Tahoma (Persian)</option></select></label>
+                  <label class="field">Text colour <input type="color" data-el="sub-color"></label>
+                </div>
+                <label class="field">Background opacity <input type="range" data-el="sub-bg" min="0" max="1" step="0.05"></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="details">
+            <form class="url-form card" data-el="url-form" data-host-only novalidate>
+              <label for="video-url">Video link</label>
+              <div class="row">
+                <input id="video-url" data-el="url" type="url" inputmode="url" placeholder="https://example.com/movie.mp4" autocomplete="off">
+                <button class="btn primary" type="submit">Load</button>
+              </div>
+              <p class="error-text" data-el="url-error" role="alert" hidden></p>
+              <p class="fine">Direct MP4, WebM or OGG files only.</p>
+            </form>
+
+            <section class="card room-info">
+              <div class="room-id">
+                <span class="fine">Room ID</span>
+                <strong data-el="code"></strong>
+                <button class="btn small" data-el="copy-code" type="button">Copy ID</button>
+              </div>
+              <div class="row">
+                <input data-el="invite" readonly aria-label="Invitation link">
+                <button class="btn" data-el="copy-link" type="button">Copy link</button>
+              </div>
+              <ul class="people">
+                <li data-el="person-host"><i></i><div><span class="person-name" dir="auto"></span><span class="person-state"></span></div><b class="tag owner">★ Host</b></li>
+                <li data-el="person-guest"><i></i><div><span class="person-name" dir="auto"></span><span class="person-state"></span></div><b class="tag">Guest</b></li>
+              </ul>
+              <p class="fine" data-host-only>The room lives in this tab. Closing it or pressing Leave ends the party.</p>
+              <p class="fine" data-guest-only>Either of you can play or pause. Only the host can skip or change the video.</p>
+            </section>
+          </div>
+        </main>
+
+        <aside class="chat" aria-label="Chat">
+          <div class="chat-head"><h2>Chat</h2><button class="icon-btn" data-el="chat-close" type="button" aria-label="Close chat">✕</button></div>
+          <ol class="messages" data-el="messages" aria-live="polite"></ol>
+          <button class="jump btn small" data-el="jump" type="button" hidden>↓ New messages</button>
+          <div class="reply-bar" data-el="reply-bar" hidden>
+            <div><strong></strong><span dir="auto"></span></div>
+            <button class="icon-btn" data-el="reply-cancel" type="button" aria-label="Cancel reply">✕</button>
+          </div>
+          <form class="chat-form" data-el="chat-form">
+            <textarea data-el="chat-input" rows="1" placeholder="Say something…" aria-label="Message" dir="auto" enterkeyhint="send"></textarea>
+            <button class="btn primary" type="submit">Send</button>
+          </form>
+        </aside>
+      </div>
+    </div>
+  </template>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="js/vendor/peerjs.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
