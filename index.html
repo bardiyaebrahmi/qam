@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Watch Party</title><link rel="stylesheet" href="style.css"></head><body>
+<header><b class="logo">WATCH PARTY</b><span id="role" class="tag" hidden></span><span id="room"></span><span id="status" role="status"></span>
+<button id="copy" hidden>Copy invite link</button><button id="chatBtn" hidden>Chat <i id="badge" hidden></i></button><button id="end" hidden>Leave</button></header>
+<section id="lobby">
+ <h1>Two seats. One screen.</h1>
+ <button id="create" class="primary">Create a room</button>
+ <div class="row"><input id="code" placeholder="Room code"><button id="join">Join room</button></div>
+ <details><summary>Automatic connection not working?</summary><div class="row"><button id="mHost">Host by code exchange</button><button id="mGuest">Join by code exchange</button></div></details>
+</section>
+<div id="manual" hidden><p id="mHelp"></p><textarea id="mOut" readonly placeholder="Your code (copy and send it)"></textarea><textarea id="mIn" placeholder="Paste the other person’s code"></textarea><button id="mGo">Continue</button></div>
+<main id="app" hidden>
+ <div>
+  <form id="urlForm" class="row" hidden><input id="url" type="url" required placeholder="Direct https link to the movie (MP4, MKV, WebM)"><button class="primary">Load movie</button></form>
+  <div id="stage"><div class="screen"><video id="video" playsinline preload="auto"></video><div id="note">No movie yet.</div><button id="unlock" hidden>Tap to start playback</button></div>
+   <input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Timeline">
+   <div class="controls"><button id="play">Play</button><span id="time">0:00 / 0:00</span><span class="grow"></span>
+   <input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume"><select id="rate" aria-label="Speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select><button id="full">Fullscreen</button></div></div>
+  <p id="info"></p>
+ </div>
+ <aside id="chat"><ol id="msgs"><li class="empty">No messages yet. Say hello.</li></ol><div id="replying" hidden><span></span><button id="cancel" aria-label="Cancel reply">✕</button></div>
+  <form id="send" class="row"><textarea id="text" rows="1" dir="auto" maxlength="2000" placeholder="Message"></textarea><button>Send</button></form></aside>
+</main><div id="toast" hidden></div>
+<script src="vendor/peerjs.min.js"></script><script type="module" src="js/app.js"></script></body></html>
